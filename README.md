@@ -2,7 +2,7 @@
 
 > **Craftly is an AI website builder that generates pure, lightweight HTML, CSS, and Vanilla JavaScript with authentic 1990s Windows 95 aesthetics.**
 
-🌐 **Live Demo:** [https://craftly.mauryai.in/](https://craftly.mauryai.in/)
+🌐 **Live Demo:** <a href="https://craftly.mauryai.in/" target="_blank" rel="noopener noreferrer">https://craftly.mauryai.in/</a>
 
 <div align="center">
 
@@ -21,7 +21,9 @@
 
 <br />
 
-[![Craftly 95 Preview](public/hero.png)](https://craftly.mauryai.in/)
+<a href="https://craftly.mauryai.in/" target="_blank" rel="noopener noreferrer">
+  <img src="public/hero.png" alt="Craftly 95 Preview" width="100%" />
+</a>
 
 </div>
 
