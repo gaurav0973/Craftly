@@ -6,6 +6,10 @@ import { Backdrop } from "@/components/backdrop";
 import { Brand } from "@/components/brand";
 import { Navbar } from "@/components/navbar";
 
+export const metadata = {
+    title: { default: "My websites", template: "%s | Craftly" },
+};
+
 export default async function ProjectsLayout({
     children,
 }: {

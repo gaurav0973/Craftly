@@ -7,31 +7,13 @@ export interface CodeAgentState {
     files: Record<string, string>;
 }
 
-function textFromMessage(
-    message: AgentResult["output"][number],
-): string | undefined {
-    if (message.type !== "text") {
-        return undefined;
-    }
-
-    if (Array.isArray(message.content)) {
-        return message.content
-            .map((part) =>
-                typeof part === "string" ? part : (part.text ?? ""),
-            )
-            .join("");
-    }
-
-    return message.content;
-}
-
 /** Plain text from agent output, with a fallback when nothing is found. */
 export function agentOutputText(
     output: AgentResult["output"],
     fallback: string,
 ): string {
     return (
-        lastAssistantTextMessageContent({ output } as AgentResult) ?? fallback
+        lastAssistantTextMessageContent({ output }) ?? fallback
     );
 }
 
@@ -50,14 +32,13 @@ export async function connectSandbox(sandboxId: string) {
     return Sandbox.connect(sandboxId);
 }
 
-export function lastAssistantTextMessageContent(result:any) {
-    const lastAssistantTextMessageIndex = result.output.findLastIndex(
-        (message:any) => message.role === "assistant",
+export function lastAssistantTextMessageContent(result: Pick<AgentResult, "output">) {
+    const message = result.output.findLast(
+        (item) => item.type === "text" && item.role === "assistant",
     );
-    const message = result.output[lastAssistantTextMessageIndex];
-    return message?.content
-        ? typeof message.content === "string"
-            ? message.content
-            : message.content.map((c:any) => c.text).join("")
-        : undefined;
+    if (message?.type !== "text" || !message.content) return undefined;
+
+    return typeof message.content === "string"
+        ? message.content
+        : message.content.map((part) => part.text).join("");
 }

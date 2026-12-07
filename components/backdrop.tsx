@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils'
  */
 export function Backdrop({ src = '/chaiui/background.svg', className }: { src?: string; className?: string }) {
   return (
+    // A decorative SVG: next/image would add nothing.
+    // eslint-disable-next-line @next/next/no-img-element
     <img
       data-chai-backdrop=""
       src={src}

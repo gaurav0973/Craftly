@@ -10,126 +10,67 @@ import {
 } from "@inngest/agent-kit";
 import z from "zod";
 
+import { buildAgentInput } from "./agent-input";
+import { saveGenerationError } from "./errors";
+import { createSiteSandbox } from "./sandbox";
 import {
     agentOutputText,
+    captureTaskSummary,
     connectSandbox,
-    lastAssistantTextMessageContent,
+    type CodeAgentState,
 } from "./utils";
 import { prisma } from "@/lib/prisma";
 import { MessageRole, MessageType } from "@/app/generated/prisma/enums";
-
-export interface CodeAgentState {
-    sandboxId: string;
-    summary: string;
-    files: Record<string, string>;
-}
+import { CHAI_CSS, CHAI_CSS_PATH } from "@/lib/chai-starter";
 
 export const codeAgentFunction = inngest.createFunction(
-    { id: "code-agent", triggers: { event: "code-agent/run" } },
+    {
+        id: "code-agent",
+        triggers: { event: "code-agent/run" },
+        // Runs once every retry is used up.
+        onFailure: async ({ event, step }) => {
+            await step.run("save-failure", () => saveGenerationError(event.data.event.data.projectId));
+        },
+    },
     async ({ event, step }) => {
-
-
-        const sandboxId = await step.run("get-sandbox-id", async () => {
-            // Create a base sandbox (Node.js environment)
-            const sandbox = await Sandbox.create({
-                template: "base",
-                timeoutMs: 5 * 60 * 1000, // 5 min to install & scaffold
+        // What the site looks like now, so a follow-up changes it instead of starting over.
+        const context = await step.run("load-context", async () => {
+            const projectId = event.data.projectId;
+            const latest = await prisma.fragment.findFirst({
+                where: { message: { projectId } },
+                orderBy: { createdAt: "desc" },
+                select: { files: true },
+            });
+            const requests = await prisma.message.findMany({
+                where: { projectId, role: MessageRole.USER },
+                orderBy: { createdAt: "desc" },
+                take: 4,
+                select: { content: true },
             });
 
-            // Install the static file server
-            await sandbox.commands.run(
-                "npm install -g serve 2>&1 | tail -5",
-                { timeoutMs: 60_000 },
-            );
+            // The request being handled is already saved; do not send it twice.
+            const earlier = requests.map((r) => r.content);
+            const current = earlier.indexOf(event.data.value);
+            if (current !== -1) earlier.splice(current, 1);
 
-            // Create project directory structure
-            await sandbox.commands.run("mkdir -p /home/user/pages");
+            return {
+                files: (latest?.files ?? {}) as Record<string, string>,
+                earlierRequests: earlier.slice(0, 3).reverse(),
+            };
+        });
 
-            // Scaffold index.html
-            await sandbox.files.write(
-                "/home/user/index.html",
-                `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>App</title>
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body>
-  <p>Loading...</p>
-  <script src="script.js"></script>
-</body>
-</html>`,
-            );
+        const startingFiles: Record<string, string> = { [CHAI_CSS_PATH]: CHAI_CSS, ...context.files };
 
-            // Scaffold style.css
-            await sandbox.files.write(
-                "/home/user/style.css",
-                `*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: system-ui, -apple-system, sans-serif; background: #f9fafb; color: #111827; }`,
-            );
-
-            // Scaffold script.js
-            await sandbox.files.write(
-                "/home/user/script.js",
-                `console.log('App ready');`,
-            );
-
-            // Start the static file server in the background on port 3000
-            await sandbox.commands.run(
-                "nohup serve /home/user -l 3000 --no-clipboard > /tmp/serve.log 2>&1 &",
-                { timeoutMs: 5_000 },
-            );
-
-            // Wait until the server is ready
-            for (let i = 0; i < 20; i++) {
-                try {
-                    const check = await sandbox.commands.run(
-                        "curl -s -o /dev/null -w '%{http_code}' http://localhost:3000",
-                        { timeoutMs: 3_000 },
-                    );
-                    if (check.stdout.trim() === "200") break;
-                } catch {}
-                await new Promise((r) => setTimeout(r, 500));
-            }
-
+        const sandboxId = await step.run("get-sandbox-id", async () => {
+            const sandbox = await createSiteSandbox(startingFiles);
             return sandbox.sandboxId;
         });
 
-        const previousMessages = await step.run(
-            "get-previous-messages",
-            async () => {
-                const messages = await prisma.message.findMany({
-                    where: {
-                        projectId: event.data.projectId,
-                    },
-                    orderBy: {
-                        createdAt: "asc",
-                    },
-                });
-
-                // Only pass the last few USER messages to avoid polluting
-                // the agent context with old error/debug conversation noise.
-                const userMessages = messages.filter(
-                    (m: any) => m.role === MessageRole.USER
-                );
-                // Take the last 3 user messages max
-                const recentUserMessages = userMessages.slice(-3);
-
-                return recentUserMessages.map((message: any) => ({
-                    type: "text" as const,
-                    role: "user" as const,
-                    content: message.content,
-                }));
-            },
-        );
-
-        
-        const state = createState<CodeAgentState>(
-            { sandboxId, summary: "", files: {} },
-            { messages: previousMessages },
-        );
+        const state = createState<CodeAgentState>({
+            sandboxId,
+            summary: "",
+            files: { ...startingFiles },
+        });
 
         const openaiModel = openai({
             model: "gpt-4o-mini",
@@ -298,7 +239,7 @@ body { font-family: system-ui, -apple-system, sans-serif; background: #f9fafb; c
                             try {
                                 const sandbox = await Sandbox.connect(sandboxId);
 
-                                const contents: any = [];
+                                const contents: { path: string; content: string }[] = [];
                                 for (const file of files) {
                                     const cleanPath = file
                                         .replace(/^\/home\/user\//, "")
@@ -322,18 +263,7 @@ body { font-family: system-ui, -apple-system, sans-serif; background: #f9fafb; c
             lifecycle: {
                 onResponse: async ({ result, network }) => {
                     console.log(result);
-                    const lastAssistantMessageText =
-                        lastAssistantTextMessageContent(result);
-
-                    if (lastAssistantMessageText && network) {
-                        if (
-                            lastAssistantMessageText.includes("<task_summary>")
-                        ) {
-                            network.state.data.summary =
-                                lastAssistantMessageText;
-                        }
-                    }
-
+                    captureTaskSummary(result, network);
                     return result;
                 },
             },
@@ -354,36 +284,30 @@ body { font-family: system-ui, -apple-system, sans-serif; background: #f9fafb; c
             },
         });
 
-        const result = await network.run(event.data.value, { state });
+        const input = buildAgentInput(event.data.value, context.earlierRequests, context.files);
+        const result = await network.run(input, { state });
         console.log(result);
         const { summary, files } = result.state.data;
 
-        const makeTextAgent = (name: string, system: string) =>
-            createAgent({ name, system, model: openaiModel });
+        // The run failed if it never finished or changed nothing.
+        const isError =
+            !summary || !Object.entries(files).some(([path, content]) => startingFiles[path] !== content);
 
-        const fragmentTitleGenerator = makeTextAgent(
-            "fragment-title-generator",
-            FRAGMENT_TITLE_PROMPT,
-        );
-        const responseGenerator = makeTextAgent(
-            "response-generator",
-            RESPONSE_PROMPT,
-        );
+        let fragmentTitle = "Untitled";
+        let responseText = "Here you go";
 
-        const [{ output: fragmentTitleOutput }, { output: responseOutput }] =
-            await Promise.all([
-                fragmentTitleGenerator.run(summary, { step }),
-                responseGenerator.run(summary, { step }),
+        if (!isError) {
+            const makeTextAgent = (name: string, system: string) =>
+                createAgent({ name, system, model: openaiModel });
+
+            const [{ output: titleOutput }, { output: replyOutput }] = await Promise.all([
+                makeTextAgent("fragment-title-generator", FRAGMENT_TITLE_PROMPT).run(summary, { step }),
+                makeTextAgent("response-generator", RESPONSE_PROMPT).run(summary, { step }),
             ]);
 
-        const fragmentTitle = agentOutputText(fragmentTitleOutput, "Untitled");
-        const responseText = agentOutputText(responseOutput, "Here you go");
-
-        console.log(files);
-
-        const isError =
-            !result.state.data.summary ||
-            Object.keys(result.state.data.files || {}).length === 0;
+            fragmentTitle = agentOutputText(titleOutput, fragmentTitle);
+            responseText = agentOutputText(replyOutput, responseText);
+        }
 
         const sandboxUrl = await step.run("get-sandbox-url", async () => {
             const sandbox = await connectSandbox(sandboxId);
@@ -392,14 +316,7 @@ body { font-family: system-ui, -apple-system, sans-serif; background: #f9fafb; c
 
         await step.run("save-result", async () => {
             if (isError) {
-                return prisma.message.create({
-                    data: {
-                        projectId: event.data.projectId,
-                        content: "Something went wrong. Please try again",
-                        role: MessageRole.ASSISTANT,
-                        type: MessageType.ERROR,
-                    },
-                });
+                return saveGenerationError(event.data.projectId);
             }
 
             return prisma.message.create({

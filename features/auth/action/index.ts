@@ -14,6 +14,15 @@ export async function onBoardUserToDatabase(){
     const email = clerkUser.primaryEmailAddress?.emailAddress ?? clerkUser.emailAddresses[0]?.emailAddress ?? null
     const name = clerkUser.fullName ?? ([clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ") || null)
 
+    // Email is unique here. A deleted account that signed up again gets a new
+    // Clerk id, so release the address from the old row (its data stays put).
+    if (email) {
+        await prisma.user.updateMany({
+            where: { email, NOT: { clerkId: userId } },
+            data: { email: null },
+        })
+    }
+
     await prisma.user.upsert({
         where: { clerkId: userId },
         create:{
@@ -37,14 +46,15 @@ export async function onBoardUserToDatabase(){
 
 export async function getCurrentUser(){
     /**
-     * find from the clerk user and then find from the database
+     * find the signed-in Clerk id and then the matching database row
      */
-    const user = await currentUser()
-    if(!user)
+    // auth() reads the session; currentUser() would call Clerk's API each time.
+    const { userId } = await auth()
+    if(!userId)
         return null
 
     const dbUser = await prisma.user.findUnique({
-        where: { clerkId: user.id }
+        where: { clerkId: userId }
     })
     return dbUser
 }

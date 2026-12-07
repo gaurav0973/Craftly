@@ -5,6 +5,7 @@ import {
     type QueryClient,
 } from "@tanstack/react-query";
 import { createMessage, getMessages } from "../action";
+import { isAwaitingReply } from "../status";
 
 
 export const prefetchMessages = async (
@@ -24,9 +25,9 @@ export const useGetMessages = (projectId: string) => {
         queryKey: ["messages", projectId],
         queryFn: () => getMessages(projectId),
         staleTime: 10_000,
-        refetchInterval: (query) => {
-            return query.state.data?.length ? 5000 : false;
-        },
+        // Poll only while a reply is on its way.
+        refetchInterval: (query) =>
+            isAwaitingReply(query.state.data ?? [], Date.now()) ? 5000 : false,
         enabled: Boolean(projectId),
     });
 };

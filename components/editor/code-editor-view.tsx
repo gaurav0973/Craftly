@@ -34,23 +34,18 @@ function getFileMeta(fileName: string) {
 
 export function CodeEditorView({ files }: CodeEditorViewProps) {
     const filePaths = useMemo(() => Object.keys(files || {}).sort(), [files]);
-    const [selectedPath, setSelectedPath] = useState<string>(
-        filePaths[0] || "",
+    // Start on the home page rather than whatever sorts first.
+    const defaultPath = filePaths.includes("index.html") ? "index.html" : (filePaths[0] ?? "");
+    const [chosenPath, setSelectedPath] = useState<string>(defaultPath);
+    const [chosenTabs, setOpenTabs] = useState<string[]>(() =>
+        [defaultPath, ...filePaths.filter((p) => p !== defaultPath)].slice(0, 4).sort(),
     );
-    const [openTabs, setOpenTabs] = useState<string[]>(
-        filePaths.slice(0, 4),
-    );
+    // A new version of the site may not have every file that was open.
+    const selectedPath = chosenPath in files ? chosenPath : defaultPath;
+    const openTabs = chosenTabs.filter((p) => p in files);
     const [searchQuery, setSearchQuery] = useState("");
     const [copied, setCopied] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
-
-    // Keep selectedPath valid if files change
-    React.useEffect(() => {
-        if (filePaths.length > 0 && !files[selectedPath]) {
-            setSelectedPath(filePaths[0]);
-            setOpenTabs(filePaths.slice(0, 4));
-        }
-    }, [filePaths, files, selectedPath]);
 
     const filteredFiles = useMemo(() => {
         if (!searchQuery.trim()) return filePaths;
@@ -76,8 +71,8 @@ export function CodeEditorView({ files }: CodeEditorViewProps) {
         if (selectedPath === path) {
             if (nextTabs.length > 0) {
                 setSelectedPath(nextTabs[nextTabs.length - 1]);
-            } else if (filePaths.length > 0) {
-                setSelectedPath(filePaths[0]);
+            } else {
+                setSelectedPath(defaultPath);
             }
         }
         // The focused close button is gone: move to the file now showing.

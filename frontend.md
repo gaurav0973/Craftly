@@ -17,6 +17,7 @@ Craftly uses [ChaiUI](https://ui.chaicode.com). The websites it generates follow
 | Wordmark | `components/brand.tsx` |
 | Registry config | `components.json` |
 | Design rules for generated sites | `lib/prompt.ts` |
+| Base CSS written into generated sites | `lib/chai-starter.ts` |
 
 Prefer a registry component over writing one: `npx shadcn@latest add @chaiui/<name>`.
 

@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useGetMessages, useCreateMessage } from "@/features/message/hooks/message";
 import { useDeleteProject } from "@/features/projects/hooks/project";
+import { isAwaitingReply } from "@/features/message/status";
+import { usePreview } from "@/features/preview/use-preview";
 import { MarkdownMessage } from "@/components/chat/markdown-message";
 import { CodeEditorView } from "@/components/editor/code-editor-view";
 import { ArrowLeft, Check, ExternalLink, RotateCcw, Send, Trash2 } from "lucide-react";
@@ -52,7 +54,12 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
     const messagesRef = useRef<HTMLDivElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-    const { data: messages, isLoading: messagesLoading } = useGetMessages(project.id);
+    const {
+        data: messages,
+        isLoading: messagesLoading,
+        isError: messagesFailed,
+        dataUpdatedAt,
+    } = useGetMessages(project.id);
     const createMessage = useCreateMessage(project.id);
     const deleteProject = useDeleteProject();
 
@@ -69,7 +76,13 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
         setNewMessage("");
         // The Send button is about to be disabled, which would drop keyboard focus.
         textareaRef.current?.focus();
-        await createMessage.mutateAsync(content);
+        try {
+            await createMessage.mutateAsync(content);
+        } catch (error) {
+            console.error("Failed to send message:", error);
+            // Give the text back, unless something new has been typed since.
+            setNewMessage((current) => current || content);
+        }
     };
 
     const handleDelete = async () => {
@@ -95,54 +108,44 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
         .reverse()
         .find((m) => m.role === "ASSISTANT" && m.fragments?.sandboxUrl)?.fragments;
 
-    // Detect all HTML pages in the project for instant UI navigation
-    const htmlPages = useMemo(() => {
-        if (!latestFragment?.files) return [];
-        const pages: { label: string; path: string }[] = [];
-        const keys = Object.keys(latestFragment.files).sort();
-
-        // 1. Home page first
-        if (keys.includes("index.html")) {
-            pages.push({ label: "Home (/)", path: "/" });
+    // Every HTML page in the website, home first, for the page picker
+    const htmlPages: { label: string; path: string }[] = [];
+    const filePaths = Object.keys(latestFragment?.files ?? {}).sort();
+    if (filePaths.includes("index.html")) {
+        htmlPages.push({ label: "Home (/)", path: "/" });
+    }
+    for (const key of filePaths) {
+        if (key === "index.html") continue;
+        if (key.endsWith("/index.html")) {
+            const route = "/" + key.replace(/\/index\.html$/, "");
+            const pageName = route.split("/").pop() || route;
+            const capitalized = pageName.charAt(0).toUpperCase() + pageName.slice(1);
+            htmlPages.push({ label: `${capitalized} (${route})`, path: `${route}/` });
+        } else if (key.endsWith(".html")) {
+            htmlPages.push({ label: `${key} (/${key})`, path: `/${key}` });
         }
+    }
 
-        // 2. Sub-pages (e.g. pages/contact/index.html or pages/about/index.html)
-        for (const key of keys) {
-            if (key === "index.html") continue;
-            if (key.endsWith("/index.html")) {
-                const route = "/" + key.replace(/\/index\.html$/, "");
-                const pageName = route.split("/").pop() || route;
-                const capitalized = pageName.charAt(0).toUpperCase() + pageName.slice(1);
-                pages.push({ label: `${capitalized} (${route})`, path: `${route}/` });
-            } else if (key.endsWith(".html")) {
-                pages.push({ label: `${key} (/${key})`, path: `/${key}` });
-            }
-        }
-        return pages;
-    }, [latestFragment?.files]);
+    // The chosen page, or the first one if this version of the site lacks it
+    const [chosenPagePath, setSelectedPagePath] = useState("/");
+    const selectedPagePath =
+        htmlPages.length === 0 || htmlPages.some((p) => p.path === chosenPagePath)
+            ? chosenPagePath
+            : htmlPages[0].path;
 
-    const [selectedPagePath, setSelectedPagePath] = useState<string>("/");
+    const preview = usePreview(project.id, latestFragment?.id);
+    const previewBase = preview.data ?? "";
+    const currentPreviewUrl =
+        previewBase && selectedPagePath !== "/"
+            ? `${previewBase.replace(/\/$/, "")}${selectedPagePath}`
+            : previewBase;
 
-    // Reset selected path if it doesn't exist in current pages
-    useEffect(() => {
-        if (htmlPages.length > 0 && !htmlPages.some((p) => p.path === selectedPagePath)) {
-            setSelectedPagePath(htmlPages[0].path);
-        }
-    }, [htmlPages, selectedPagePath]);
+    const reloadPreview = async () => {
+        await preview.refetch(); // revives the sandbox if it has expired
+        setIframeKey((prev) => prev + 1);
+    };
 
-    const currentPreviewUrl = latestFragment?.sandboxUrl
-        ? (selectedPagePath === "/"
-            ? latestFragment.sandboxUrl
-            : `${latestFragment.sandboxUrl.replace(/\/$/, "")}${selectedPagePath}`)
-        : "";
-
-    // Determine if AI is currently processing
-    const lastMessage = allMessages[allMessages.length - 1];
-    const isProcessing =
-        createMessage.isPending ||
-        (lastMessage?.role === "USER" &&
-            allMessages.filter((m) => m.role === "ASSISTANT").length <
-            allMessages.filter((m) => m.role === "USER").length);
+    const isProcessing = createMessage.isPending || isAwaitingReply(allMessages, dataUpdatedAt);
 
     const fileCount = latestFragment?.files ? Object.keys(latestFragment.files).length : 0;
 
@@ -243,6 +246,13 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
                 </div>
 
                 <form onSubmit={handleSend} className="border-t border-border p-3">
+                    {(createMessage.isError || messagesFailed) && (
+                        <p role="alert" className="mb-2 text-sm text-destructive">
+                            {createMessage.isError
+                                ? "Your message could not be sent. Try again."
+                                : "The conversation could not be refreshed. Check your connection."}
+                        </p>
+                    )}
                     <textarea
                         id="chat-message-input"
                         ref={textareaRef}
@@ -300,25 +310,27 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
                             </Select>
                         )}
 
-                        {latestFragment?.sandboxUrl && (
+                        {latestFragment && (
                             <div className="flex min-w-[200px] flex-1 items-center gap-2">
                                 <span className="h-9 min-w-0 flex-1 truncate rounded-md border border-input px-3 font-mono text-xs leading-9 text-muted-foreground">
-                                    {currentPreviewUrl}
+                                    {currentPreviewUrl || "Preview not running"}
                                 </span>
-                                <IconButton aria-label="Reload preview" title="Reload preview" onClick={() => setIframeKey((prev) => prev + 1)}>
+                                <IconButton aria-label="Reload preview" title="Reload preview" onClick={reloadPreview}>
                                     <RotateCcw aria-hidden="true" />
                                 </IconButton>
-                                <a
-                                    id="open-sandbox-external"
-                                    href={currentPreviewUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    aria-label="Open website in a new tab"
-                                    title="Open website in a new tab"
-                                    className={iconButtonVariants()}
-                                >
-                                    <ExternalLink aria-hidden="true" />
-                                </a>
+                                {currentPreviewUrl && (
+                                    <a
+                                        id="open-sandbox-external"
+                                        href={currentPreviewUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        aria-label="Open website in a new tab"
+                                        title="Open website in a new tab"
+                                        className={iconButtonVariants()}
+                                    >
+                                        <ExternalLink aria-hidden="true" />
+                                    </a>
+                                )}
                             </div>
                         )}
                     </div>
@@ -326,14 +338,36 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
                     {latestFragment ? (
                         <>
                             <TabsContent value="preview" className="min-h-0 flex-1">
-                                <iframe
-                                    key={`${iframeKey}-${selectedPagePath}`}
-                                    id="sandbox-preview"
-                                    src={currentPreviewUrl || latestFragment.sandboxUrl}
-                                    className="h-full w-full border-none bg-white"
-                                    title={latestFragment.title}
-                                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
-                                />
+                                {currentPreviewUrl && !(preview.isError && preview.isFetching) ? (
+                                    <iframe
+                                        key={`${iframeKey}-${currentPreviewUrl}`}
+                                        id="sandbox-preview"
+                                        src={currentPreviewUrl}
+                                        className="h-full w-full border-none bg-white"
+                                        title={latestFragment.title}
+                                        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+                                    />
+                                ) : (
+                                    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+                                        {preview.isFetching ? (
+                                            <>
+                                                <Spinner label="Starting preview" />
+                                                <p aria-hidden="true" className="text-sm text-muted-foreground">
+                                                    Starting the preview. This can take up to a minute.
+                                                </p>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <p role="alert" className="text-sm text-muted-foreground">
+                                                    The preview could not be started. Your files are safe in the Code tab.
+                                                </p>
+                                                <Button type="button" size="sm" onClick={reloadPreview}>
+                                                    Try again
+                                                </Button>
+                                            </>
+                                        )}
+                                    </div>
+                                )}
                             </TabsContent>
                             <TabsContent value="code" className="min-h-0 flex-1">
                                 <CodeEditorView files={latestFragment.files || {}} />

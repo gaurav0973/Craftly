@@ -46,9 +46,12 @@ function ConfirmDialog({
   const [typed, setTyped] = React.useState('')
   const inputId = React.useId()
 
-  React.useEffect(() => {
+  // Clear the typed word each time the dialog opens.
+  const [wasOpen, setWasOpen] = React.useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
     if (open) setTyped('')
-  }, [open])
+  }
 
   const ready = !typeToConfirm || typed.trim().toLowerCase() === typeToConfirm.toLowerCase()
 

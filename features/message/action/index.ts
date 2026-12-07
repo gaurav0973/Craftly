@@ -2,6 +2,7 @@
 import { MessageRole, MessageType } from "@/app/generated/prisma/enums";
 import { getCurrentUser } from "@/features/auth/action";
 import { inngest } from "@/features/inngest/client";
+import { saveGenerationError } from "@/features/inngest/errors";
 import { prisma } from "@/lib/prisma";
 
 
@@ -32,13 +33,18 @@ export const createMessage = async (value: string, projectId: string) => {
         },
     });
 
-    await inngest.send({
-        name: "code-agent/run",
-        data: {
-            value,
-            projectId,
-        },
-    });
+    try {
+        await inngest.send({
+            name: "code-agent/run",
+            data: {
+                value,
+                projectId,
+            },
+        });
+    } catch (error) {
+        console.error("Could not queue the generation", error);
+        await saveGenerationError(projectId);
+    }
 
     return newMessage;
 };
@@ -66,7 +72,7 @@ export const getMessages = async (projectId: string) => {
             projectId,
         },
         orderBy: {
-            updatedAt: "asc",
+            createdAt: "asc",
         },
         include: {
             fragments: true,

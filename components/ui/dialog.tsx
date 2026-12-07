@@ -36,13 +36,18 @@ function Dialog({
   const titleId = React.useId()
   const bodyId = React.useId()
   const panel = React.useRef<HTMLDivElement>(null)
-  const [mounted, setMounted] = React.useState(false)
+  // False while rendering on the server, where there is no <body> to portal into.
+  const mounted = React.useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  )
   const busyRef = React.useRef(busy)
   const closeRef = React.useRef(onClose)
-  busyRef.current = busy
-  closeRef.current = onClose
-
-  React.useEffect(() => setMounted(true), [])
+  React.useEffect(() => {
+    busyRef.current = busy
+    closeRef.current = onClose
+  })
 
   React.useEffect(() => {
     if (!open) return

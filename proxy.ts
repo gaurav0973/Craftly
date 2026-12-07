@@ -5,6 +5,9 @@ import { NextResponse } from "next/server";
 // The pages and server actions still run their own auth checks.
 export default clerkMiddleware(
     async (auth, req) => {
+        // Page visits only. Form submissions are checked by the code they call.
+        if (req.method !== "GET" && req.method !== "HEAD") return;
+
         const { pathname, search } = req.nextUrl;
         if (pathname !== "/projects" && !pathname.startsWith("/projects/")) return;
 

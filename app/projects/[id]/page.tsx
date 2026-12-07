@@ -1,10 +1,17 @@
 import { auth } from "@clerk/nextjs/server";
+import type { ComponentProps } from "react";
 import { redirect } from "next/navigation";
 import { getProjectById } from "@/features/projects/action";
 import ProjectDetailClient from "./project-detail-client";
 
 interface ProjectPageProps {
     params: Promise<{ id: string }>;
+}
+
+export async function generateMetadata({ params }: ProjectPageProps) {
+    const { id } = await params;
+    const project = await getProjectById(id);
+    return { title: project && "name" in project ? project.name : "Project" };
 }
 
 export default async function ProjectPage({ params }: ProjectPageProps) {
@@ -21,5 +28,6 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
         redirect("/projects");
     }
 
-    return <ProjectDetailClient project={project} />;
+    // Prisma types the stored files as any JSON; they are always a path to text map.
+    return <ProjectDetailClient project={project as unknown as ComponentProps<typeof ProjectDetailClient>["project"]} />;
 }

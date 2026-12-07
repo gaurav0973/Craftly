@@ -8,7 +8,11 @@ import { Analytics } from '@vercel/analytics/next';
 import "./globals.css";
 
 export const metadata: Metadata = {
-    title: "Craftly: AI website builder for pure HTML, CSS and JavaScript",
+    metadataBase: new URL("https://craftly.mauryai.in"),
+    title: {
+        default: "Craftly: AI website builder for pure HTML, CSS and JavaScript",
+        template: "%s | Craftly",
+    },
     description:
         "Craftly is an AI website builder that generates pure HTML, CSS and JavaScript, with a live preview.",
     keywords: [

@@ -2,6 +2,8 @@ import { Backdrop } from "@/components/backdrop";
 import { Brand } from "@/components/brand";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 
+export const metadata = { title: "Sign in" };
+
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
     return (
         <div className="flex min-h-dvh flex-col">

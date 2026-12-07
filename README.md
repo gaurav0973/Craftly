@@ -84,8 +84,8 @@ Detailed step-by-step execution lifecycle inside `codeAgentFunction()`.
 ![CodeAgent Workflow](public/workflow.png)
 
 1. **Event Trigger**: Triggered by the `code-agent/run` event from the server action.
-2. **Create Sandbox (`get-sandbox-id`)**: Provisions a fresh E2B micro-VM, installs static server (`serve`), scaffolds template files, and captures `sandboxId`.
-3. **Load Previous Messages (`get-previous-messages`)**: Fetches the last 3 user messages from the database to maintain conversational context without prompt bloat.
+2. **Create Sandbox (`get-sandbox-id`)**: Provisions a fresh E2B micro-VM, installs static server (`serve`), writes the project's latest files and the ChaiUI `chai.css`, and captures `sandboxId`.
+3. **Load Previous Messages (`get-previous-messages`)**: Loads the latest saved files and up to 3 earlier user messages, so a follow-up changes the existing website. Sandboxes last 5 minutes; opening a project starts a new one from the saved files when needed.
 4. **Create Agent State**: Initializes shared agent state containing `sandboxId`, `summary`, `files` map, and message history.
 5. **Initialize & Run AI Agent Network**:
    - Configures OpenAI `gpt-4o-mini` with the system prompt design rules and tools:

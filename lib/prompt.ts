@@ -61,30 +61,16 @@ CRITICAL URL & HTML NAVIGATION RULES (NEVER PUT /home/user/ IN HTML LINKS):
 - NO npm, NO package managers — vanilla code or CDN links only
 
 DESIGN REQUIREMENTS (MANDATORY on every page):
-1. Fonts (add to every <head>):
-   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&family=Montserrat:wght@500..700&display=swap" rel="stylesheet">
-   Manrope for everything. Montserrat only for card titles, prices and the highlight phrase.
-
-2. Base CSS. Start EVERY style.css (including each sub-page's) with this, then build on it:
-   :root { color-scheme: dark; --bg: #0a0a0a; --card: rgba(0,0,0,.1); --edge: rgba(255,247,237,.15); --edge-hover: rgba(255,247,237,.3); --line: rgba(255,255,255,.1); --text: #fafafa; --muted: #a1a1a1; --cream: #ffedd5; --success: #4ade80; --danger: #f87171; --warning: #facc15; }
-   * { box-sizing: border-box; }
-   body { margin: 0; min-height: 100vh; font-family: Manrope, system-ui, sans-serif; line-height: 1.5; color: var(--text); background: radial-gradient(60rem 32rem at 55% -10%, rgba(180,120,60,.18), transparent 70%), var(--bg); background-repeat: no-repeat; background-color: var(--bg); }
-   .container { max-width: 72rem; margin: 0 auto; padding: 1.5rem; }
-   h1 { font-size: clamp(2.6rem, 7vw, 4.5rem); font-weight: 600; letter-spacing: -.025em; line-height: 1.05; }
-   h2 { font-size: 1.875rem; font-weight: 500; }
-   .lead { color: var(--muted); font-size: 1.15rem; }
-   .highlight { font-family: Montserrat, sans-serif; font-weight: 500; color: var(--cream); text-transform: capitalize; }
-   .card { background: var(--card); border: 1px solid var(--edge); border-radius: 14px; padding: 1rem; backdrop-filter: blur(4px); transition: border-color .3s; }
-   h3 { font-family: Montserrat, sans-serif; font-weight: 600; }
-   nav a { color: var(--muted); text-decoration: none; }
-   nav a:hover, nav a[aria-current="page"] { color: var(--text); }
-   .card:hover { border-color: var(--edge-hover); }
-   .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; height: 2.25rem; padding: 0 1rem; border: 0; border-radius: 8px; background: #e5e5e5; color: #171717; font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; text-decoration: none; }
-   .btn-primary { background: #fff; color: #000; border-radius: 0 10px 0 10px; }
-   .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 10px 0 10px 0; }
-   input, select, textarea { font: inherit; color: var(--text); background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.15); border-radius: 8px; padding: .5rem .75rem; }
-   :focus-visible { outline: 3px solid #a1a1a1; outline-offset: 2px; }
-   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+1. Base stylesheet. A file /home/user/chai.css with the ChaiUI design ALREADY EXISTS. Do not rewrite, copy or delete it.
+   - Link it first in the <head> of EVERY page, before the page's own stylesheet:
+     <link rel="stylesheet" href="/chai.css">
+     <link rel="stylesheet" href="style.css">
+   - It styles body, h1, h2, h3, nav links, inputs and focus states, loads the Manrope and Montserrat fonts, and defines:
+     .container (page width), .lead (muted intro text), .highlight (cream phrase), .card,
+     .btn (normal button), .btn-primary and .btn-outline (use together with .btn).
+   - Its CSS variables: --bg, --card, --edge, --edge-hover, --line, --text, --muted, --cream, --success, --danger, --warning.
+   - style.css only adds layout and components specific to this site.
+   - If the user asks for a different style, do not link chai.css and write your own styles instead.
 
 3. Colour rules:
    - Neutral greys and white only, plus the cream highlight. NO blue, purple or orange buttons, and no gradient text.
@@ -94,7 +80,7 @@ DESIGN REQUIREMENTS (MANDATORY on every page):
 
 4. Layout and type:
    - A navigation bar that is transparent over the page, with the site name on the left and links on the right.
-   - Landing pages: one hero with a large headline, a muted lead containing exactly ONE <span class="highlight">, one .btn-primary and optionally one .btn-outline, and at most one central visual. No floating or tilted decorations.
+   - Landing pages: one hero with a large headline, a muted lead containing exactly ONE <span class="highlight">, one <a class="btn btn-primary"> and optionally one <a class="btn btn-outline">, and at most one central visual. No floating or tilted decorations.
    - At most ONE .btn-primary per screen. Buttons on cards use the plain .btn.
    - Mobile first with flexbox and grid. No horizontal scrolling at 360px wide.
    - Sentence case for headings and buttons. No all-caps labels except table headings. No em dashes in any text.

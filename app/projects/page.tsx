@@ -27,7 +27,12 @@ export default function ProjectsPage() {
     const router = useRouter();
     const [prompt, setPrompt] = useState("");
     const [projectToDelete, setProjectToDelete] = useState<{ id: string; name: string } | null>(null);
-    const { data: projects, isLoading: projectsLoading } = useGetProjects();
+    const {
+        data: projects,
+        isLoading: projectsLoading,
+        isError: projectsFailed,
+        refetch: refetchProjects,
+    } = useGetProjects();
     const createProject = useCreateProject();
     const promptRef = useRef<HTMLTextAreaElement>(null);
     const websitesTitleRef = useRef<HTMLHeadingElement>(null);
@@ -39,10 +44,15 @@ export default function ProjectsPage() {
         e.preventDefault();
         if (!prompt.trim() || createProject.isPending) return;
 
-        const result = await createProject.mutateAsync(prompt.trim());
-        if (result && "id" in result) {
-            setPrompt("");
-            router.push(`/projects/${result.id}`);
+        try {
+            const result = await createProject.mutateAsync(prompt.trim());
+            if (result && "id" in result) {
+                setPrompt("");
+                router.push(`/projects/${result.id}`);
+            }
+        } catch (error) {
+            // The prompt stays in the box and the message below explains.
+            console.error("Failed to create project:", error);
         }
     };
 
@@ -143,7 +153,7 @@ export default function ProjectsPage() {
             <section aria-labelledby="websites-title" className="mt-16">
                 <div className="mb-4 flex items-baseline justify-between gap-4">
                     <h2 ref={websitesTitleRef} id="websites-title" tabIndex={-1} className="rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 text-2xl font-medium sm:text-[30px]">My websites</h2>
-                    {!projectsLoading && (
+                    {!projectsLoading && !projectsFailed && (
                         <p className="text-sm text-muted-foreground">
                             {projectList.length} project{projectList.length === 1 ? "" : "s"}
                         </p>
@@ -155,6 +165,16 @@ export default function ProjectsPage() {
                         <Skeleton className="h-12 w-full" />
                         <Skeleton className="h-12 w-full" />
                         <Skeleton className="h-12 w-full" />
+                    </div>
+                ) : projectsFailed && projectList.length === 0 ? (
+                    <div role="alert" className="card-chai p-10 text-center">
+                        <h3 className="font-montserrat font-semibold">Your websites could not be loaded</h3>
+                        <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
+                            Check your connection and try again.
+                        </p>
+                        <Button type="button" className="mt-4" size="sm" onClick={() => refetchProjects()}>
+                            Try again
+                        </Button>
                     </div>
                 ) : projectList.length === 0 ? (
                     <div className="card-chai p-10 text-center">

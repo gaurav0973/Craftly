@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react'
+import { createContext, use, useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 
 type Theme = 'dark' | 'light'
 
@@ -24,6 +24,17 @@ function readStored(storageKey: string, fallback: Theme): Theme {
   }
 }
 
+// Holds the choice for this visit, even when storage is unavailable.
+let chosen: Theme | null = null
+const listeners = new Set<() => void>()
+
+function subscribe(notify: () => void) {
+  listeners.add(notify)
+  return () => {
+    listeners.delete(notify)
+  }
+}
+
 /**
  * Dark by default, as on chaicode.com. The choice is a `dark` class on
  * <html>, kept in localStorage.
@@ -37,14 +48,14 @@ export function ThemeProvider({
   defaultTheme?: Theme
   storageKey?: string
 }) {
-  // The server cannot see localStorage, so start from the default and read
-  // the stored choice after mount. ThemeScript has already set the class,
-  // so nothing flashes in between.
-  const [theme, setThemeState] = useState<Theme>(defaultTheme)
-
-  useEffect(() => {
-    setThemeState(readStored(storageKey, defaultTheme))
-  }, [storageKey, defaultTheme])
+  // The server cannot see localStorage, so it renders the default and the
+  // browser then reads the stored choice. ThemeScript has already set the
+  // class, so nothing flashes in between.
+  const theme = useSyncExternalStore(
+    subscribe,
+    () => chosen ?? readStored(storageKey, defaultTheme),
+    () => defaultTheme,
+  )
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
@@ -58,7 +69,8 @@ export function ThemeProvider({
       } catch {
         // Private windows can refuse storage; the theme still applies.
       }
-      setThemeState(next)
+      chosen = next
+      listeners.forEach((notify) => notify())
     },
     [storageKey],
   )
