@@ -7,7 +7,14 @@ import { useGetMessages, useCreateMessage } from "@/features/message/hooks/messa
 import { useDeleteProject } from "@/features/projects/hooks/project";
 import { MarkdownMessage } from "@/components/chat/markdown-message";
 import { CodeEditorView } from "@/components/editor/code-editor-view";
-import { Play, Code2, ExternalLink, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, ExternalLink, RotateCcw, Send, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconButton, iconButtonVariants } from "@/components/ui/icon-button";
+import { Select } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface Fragment {
     id: string;
@@ -42,16 +49,17 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
     const [activeTab, setActiveTab] = useState<"preview" | "code">("preview");
     const [iframeKey, setIframeKey] = useState(0);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
-    const messagesEndRef = useRef<HTMLDivElement>(null);
+    const messagesRef = useRef<HTMLDivElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
 
     const { data: messages, isLoading: messagesLoading } = useGetMessages(project.id);
     const createMessage = useCreateMessage(project.id);
     const deleteProject = useDeleteProject();
 
-    // Auto-scroll chat to bottom
+    // Auto-scroll the chat list only, never the page
     useEffect(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+        const list = messagesRef.current;
+        list?.scrollTo({ top: list.scrollHeight });
     }, [messages]);
 
     const handleSend = async (e: React.FormEvent) => {
@@ -93,7 +101,7 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
 
         // 1. Home page first
         if (keys.includes("index.html")) {
-            pages.push({ label: "🏠 Home (/)", path: "/" });
+            pages.push({ label: "Home (/)", path: "/" });
         }
 
         // 2. Sub-pages (e.g. pages/contact/index.html or pages/about/index.html)
@@ -103,9 +111,9 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
                 const route = "/" + key.replace(/\/index\.html$/, "");
                 const pageName = route.split("/").pop() || route;
                 const capitalized = pageName.charAt(0).toUpperCase() + pageName.slice(1);
-                pages.push({ label: `📄 ${capitalized} (${route})`, path: `${route}/` });
+                pages.push({ label: `${capitalized} (${route})`, path: `${route}/` });
             } else if (key.endsWith(".html")) {
-                pages.push({ label: `📄 ${key} (/${key})`, path: `/${key}` });
+                pages.push({ label: `${key} (/${key})`, path: `/${key}` });
             }
         }
         return pages;
@@ -134,355 +142,208 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
             allMessages.filter((m) => m.role === "ASSISTANT").length <
             allMessages.filter((m) => m.role === "USER").length);
 
+    const fileCount = latestFragment?.files ? Object.keys(latestFragment.files).length : 0;
+
     return (
-        <div className="flex-1 p-2 bg-90s-tile flex flex-col md:flex-row gap-2 overflow-hidden h-[calc(100vh-4.2rem)] relative">
-            {/* ── Delete Confirmation Dialog ──────────────────────── */}
-            {showDeleteModal && (
-                <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-                    <div className="win-window max-w-md w-full shadow-2xl">
-                        <div className="win-titlebar bg-gradient-to-r from-[#800000] to-[#cc0000]">
-                            <div className="flex items-center gap-1.5">
-                                <span>⚠️</span>
-                                <span>Confirm Project Deletion</span>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setShowDeleteModal(false)}
-                                className="win-btn-control text-black"
-                            >
-                                ✕
-                            </button>
-                        </div>
-                        <div className="p-4 bg-[#c0c0c0]">
-                            <div className="flex items-start gap-3 mb-4">
-                                <span className="text-3xl">🗑️</span>
-                                <div>
-                                    <h3 className="font-bold text-sm text-black mb-1">
-                                        Delete &quot;{project.name}&quot;?
-                                    </h3>
-                                    <p className="text-xs font-mono text-black leading-relaxed">
-                                        Are you sure you want to delete this project? All generated HTML, CSS, JavaScript files and conversation history will be permanently deleted.
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#808080]">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowDeleteModal(false)}
-                                    disabled={deleteProject.isPending}
-                                    className="btn-win95 text-xs py-1.5 px-4 font-bold"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={handleDelete}
-                                    disabled={deleteProject.isPending}
-                                    className="btn-win95 text-xs py-1.5 px-4 font-bold bg-[#ff0000] text-white hover:bg-[#cc0000]"
-                                >
-                                    {deleteProject.isPending ? "Deleting..." : "Delete Project"}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
+        <div className="flex flex-1 flex-col gap-4 px-4 pb-4 md:h-[calc(100dvh-4.75rem)] md:flex-none md:flex-row">
+            <ConfirmDialog
+                open={showDeleteModal}
+                title={`Delete "${project.name}"?`}
+                confirmLabel="Delete project"
+                busyLabel="Deleting"
+                cancelLabel="Keep it"
+                busy={deleteProject.isPending}
+                error={deleteProject.error?.message}
+                onConfirm={handleDelete}
+                onCancel={() => {
+                    setShowDeleteModal(false);
+                    deleteProject.reset();
+                }}
+            >
+                This permanently deletes the project, its generated files and its conversation history.
+            </ConfirmDialog>
 
-            {/* ── Left Window: AI Webmaster Console ──────────────── */}
-            <div className="w-full md:w-[420px] lg:w-[460px] flex-shrink-0 win-window flex flex-col overflow-hidden">
-                {/* Window Title Bar */}
-                <div className="win-titlebar">
-                    <div className="flex items-center gap-1.5 overflow-hidden">
-                        <Link
-                            href="/projects"
-                            className="win-btn-control text-black no-underline flex items-center justify-center font-bold"
-                            title="Back to websites directory"
-                        >
-                            ←
-                        </Link>
-                        <span className="truncate font-mono">
-                            💬 Craftly_95_Assistant.exe - [{project.name}]
-                        </span>
+            {/* Chat */}
+            <section aria-label="Conversation" className="card-chai flex h-[70dvh] min-h-0 flex-col overflow-hidden md:h-auto md:w-[380px] md:shrink-0 lg:w-[440px]">
+                <div className="flex items-center gap-2 border-b border-border p-2">
+                    <Link href="/projects" aria-label="Back to my websites" className={iconButtonVariants({ variant: "ghost" })}>
+                        <ArrowLeft aria-hidden="true" />
+                    </Link>
+                    <div className="min-w-0 flex-1">
+                        <h1 className="truncate font-montserrat text-sm font-semibold">{project.name}</h1>
+                        <p role="status" className="text-xs text-muted-foreground">
+                            <span className={isProcessing ? "text-yellow-700 dark:text-yellow-400" : "text-green-700 dark:text-green-400"}>
+                                {isProcessing ? "Generating" : "Ready"}
+                            </span>
+                            {", "}
+                            {allMessages.length} message{allMessages.length !== 1 ? "s" : ""}
+                        </p>
                     </div>
-                    <div className="flex items-center">
-                        <span className="win-btn-control">_</span>
-                        <span className="win-btn-control">□</span>
-                        <Link href="/projects" className="win-btn-control text-black no-underline">✕</Link>
-                    </div>
+                    <IconButton
+                        variant="ghost"
+                        aria-label="Delete this project"
+                        onClick={() => setShowDeleteModal(true)}
+                        className="hover:text-destructive"
+                    >
+                        <Trash2 aria-hidden="true" />
+                    </IconButton>
                 </div>
 
-                {/* Subheader Status */}
-                <div className="px-3 py-1 bg-[#c0c0c0] border-b border-[#808080] flex items-center justify-between text-xs font-mono">
-                    <div className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 bg-[#00ff00] border border-black inline-block" />
-                        <span className="font-bold text-black">
-                            {isProcessing ? "COMPILING HTML/CSS/JS..." : "READY"}
-                        </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <span className="text-[#808080]">
-                            {allMessages.length} command{allMessages.length !== 1 ? "s" : ""}
-                        </span>
-                        <button
-                            type="button"
-                            onClick={() => setShowDeleteModal(true)}
-                            className="btn-win95 text-[10px] py-0 px-1.5 font-bold text-[#cc0000] hover:bg-[#ff0000] hover:text-white"
-                            title="Delete this project"
-                        >
-                            🗑️
-                        </button>
-                    </div>
-                </div>
-
-                {/* Messages History List */}
-                <div className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2.5 bg-white bevel-inset m-1">
+                <div ref={messagesRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
                     {messagesLoading && allMessages.length === 0 && (
-                        <div className="p-4 text-center font-mono text-xs text-[#808080]">
-                            <div className="text-2xl mb-1 animate-pulse">⏳</div>
-                            <span>Loading conversation log...</span>
+                        <div className="flex justify-center p-4">
+                            <Spinner label="Loading conversation" />
                         </div>
                     )}
 
                     {allMessages.map((msg) => (
                         <div
                             key={msg.id}
-                            className={`flex flex-col gap-1 ${
-                                msg.role === "USER" ? "items-end" : "items-start"
-                            }`}
+                            className={`flex flex-col gap-1.5 ${msg.role === "USER" ? "items-end" : "items-start"}`}
                         >
-                            <div className="text-[10px] font-mono text-[#808080] px-1">
-                                {msg.role === "USER" ? "USER COMMAND" : "CRAFTLY 95 ASSISTANT"}
-                            </div>
+                            <span className="px-1 text-xs text-muted-foreground">
+                                {msg.role === "USER" ? "You" : "Craftly"}
+                            </span>
 
                             <div
-                                className={`w-full max-w-[95%] p-2.5 ${
+                                className={`max-w-[95%] min-w-0 rounded-xl border px-3 py-2 ${
                                     msg.role === "USER"
-                                        ? "bevel-outset bg-[#c0c0c0] text-black"
+                                        ? "border-border bg-muted"
                                         : msg.type === "ERROR"
-                                        ? "bevel-inset bg-[#ffe6e6] text-[#cc0000]"
-                                        : "bevel-inset bg-[#ffffcc] text-black"
+                                        ? "w-full border-red-600/30 text-red-700 dark:border-red-400/30 dark:text-red-300"
+                                        : "w-full border-card-edge"
                                 }`}
                             >
-                                <MarkdownMessage
-                                    content={msg.content}
-                                    isUser={msg.role === "USER"}
-                                />
+                                <MarkdownMessage content={msg.content} isUser={msg.role === "USER"} />
                             </div>
 
-                            {/* Generated Fragment Badge */}
                             {msg.fragments?.title && (
-                                <div className="bevel-outset px-2 py-0.5 bg-[#c0c0c0] text-[11px] font-mono font-bold text-[#000080] flex items-center gap-1">
-                                    <span>✓</span>
-                                    <span>{msg.fragments.title}</span>
-                                </div>
+                                <Chip tone="success">
+                                    <Check className="size-3" aria-hidden="true" />
+                                    {msg.fragments.title}
+                                </Chip>
                             )}
                         </div>
                     ))}
 
-                    {/* Processing Animation */}
                     {isProcessing && (
-                        <div className="bevel-inset p-3 bg-[#ffffcc] text-black">
-                            <div className="flex items-center gap-2 mb-1.5">
-                                <span className="animate-spin text-sm">⏳</span>
-                                <span className="font-mono text-xs font-bold text-[#000080]">
-                                    Writing pure HTML, CSS & JavaScript...
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-1">
-                                <span className="badge-retro text-[10px]">index.html</span>
-                                <span className="badge-retro text-[10px]">styles.css</span>
-                                <span className="badge-retro text-[10px]">script.js</span>
-                            </div>
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <Spinner label="Generating" />
+                            <span aria-hidden="true">Writing HTML, CSS and JavaScript</span>
                         </div>
                     )}
-
-                    <div ref={messagesEndRef} />
                 </div>
 
-                {/* Command Input Area */}
-                <form onSubmit={handleSend} className="p-2 bg-[#c0c0c0] border-t border-[#808080]">
-                    <div className="bevel-inset p-1.5 bg-white mb-2">
-                        <textarea
-                            id="chat-message-input"
-                            ref={textareaRef}
-                            value={newMessage}
-                            onChange={(e) => setNewMessage(e.target.value)}
-                            onKeyDown={handleKeyDown}
-                            placeholder="Type follow-up instructions (e.g. 'Add a dark mode toggle button', 'Make the paddle faster')..."
-                            rows={2}
-                            className="w-full border-none outline-none font-mono text-xs text-black bg-transparent resize-none leading-relaxed"
-                        />
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-mono text-[#808080]">
-                            Press [Ctrl + Enter] to send
-                        </span>
-
-                        <button
+                <form onSubmit={handleSend} className="border-t border-border p-3">
+                    <textarea
+                        id="chat-message-input"
+                        ref={textareaRef}
+                        aria-label="Follow-up instructions"
+                        value={newMessage}
+                        onChange={(e) => setNewMessage(e.target.value)}
+                        onKeyDown={handleKeyDown}
+                        placeholder="Ask for a change, for example: add a dark mode toggle"
+                        rows={2}
+                        className="w-full resize-none rounded-md border border-input bg-transparent p-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/30"
+                    />
+                    <div className="mt-2 flex items-center justify-between gap-3">
+                        <span className="text-xs text-muted-foreground">Ctrl or ⌘ + Enter to send</span>
+                        <Button
                             id="send-message-btn"
                             type="submit"
+                            size="sm"
                             disabled={!newMessage.trim() || createMessage.isPending}
-                            className="btn-win95 btn-win95-primary text-xs py-1 px-3 font-bold flex items-center gap-1"
                         >
-                            <span>⚡ SEND COMMAND</span>
-                        </button>
+                            <Send aria-hidden="true" />
+                            Send
+                        </Button>
                     </div>
                 </form>
-            </div>
+            </section>
 
-            {/* ── Right Window: Browser Sandbox Preview ──────────── */}
-            <div className="flex-1 win-window flex flex-col overflow-hidden">
-                {/* Title Bar */}
-                <div className="win-titlebar bg-gradient-to-r from-[#000080] to-[#1084d0]">
-                    <div className="flex items-center gap-2">
-                        <span>🌐 Internet_Browser_95.exe - [Craftly 95 Live Preview]</span>
-                    </div>
-                    <div className="flex items-center">
-                        <span className="win-btn-control">_</span>
-                        <span className="win-btn-control">□</span>
-                        <span className="win-btn-control">✕</span>
-                    </div>
-                </div>
+            {/* Preview and source */}
+            <section aria-label="Website preview" className="card-chai flex h-[80dvh] min-h-0 min-w-0 flex-col overflow-hidden md:h-auto md:flex-1">
+                <Tabs
+                    value={activeTab}
+                    onValueChange={(value) => setActiveTab(value as "preview" | "code")}
+                    className="min-h-0 flex-1 gap-0"
+                >
+                    <div className="flex flex-wrap items-center gap-2 border-b border-border p-2">
+                        <TabsList variant="segmented" aria-label="View">
+                            <TabsTrigger id="tab-preview" value="preview">Preview</TabsTrigger>
+                            <TabsTrigger id="tab-code" value="code">
+                                Code
+                                {fileCount > 0 && <span className="font-mono text-xs opacity-70">{fileCount}</span>}
+                            </TabsTrigger>
+                        </TabsList>
 
-                {/* Browser Toolbar & Address Bar */}
-                <div className="p-1.5 bg-[#c0c0c0] border-b border-[#808080] flex flex-wrap items-center gap-2">
-                    {/* View Switcher Tabs */}
-                    <div className="flex items-center gap-1">
-                        <button
-                            id="tab-preview"
-                            type="button"
-                            onClick={() => setActiveTab("preview")}
-                            className={`btn-win95 text-xs py-1 px-2.5 font-bold flex items-center gap-1.5 ${
-                                activeTab === "preview" ? "btn-win95-primary" : ""
-                            }`}
-                        >
-                            <Play size={12} />
-                            <span>▶ PREVIEW</span>
-                        </button>
-
-                        <button
-                            id="tab-code"
-                            type="button"
-                            onClick={() => setActiveTab("code")}
-                            className={`btn-win95 text-xs py-1 px-2.5 font-bold flex items-center gap-1.5 ${
-                                activeTab === "code" ? "btn-win95-primary" : ""
-                            }`}
-                        >
-                            <Code2 size={13} />
-                            <span>&lt;/&gt; SOURCE CODE</span>
-                            {latestFragment?.files && Object.keys(latestFragment.files).length > 0 && (
-                                <span className="bg-[#ffff00] text-black text-[10px] px-1 font-mono font-bold border border-black">
-                                    {Object.keys(latestFragment.files).length}
-                                </span>
-                            )}
-                        </button>
-                    </div>
-
-                    {/* Page Navigator Dropdown (shown if multiple pages exist) */}
-                    {htmlPages.length > 1 && (
-                        <div className="flex items-center gap-1">
-                            <span className="text-[11px] font-mono font-bold text-black flex items-center gap-1">
-                                <span>📄</span>
-                                <span>PAGE:</span>
-                            </span>
-                            <select
+                        {htmlPages.length > 1 && (
+                            <Select
                                 id="page-route-selector"
+                                aria-label="Page"
                                 value={selectedPagePath}
                                 onChange={(e) => setSelectedPagePath(e.target.value)}
-                                className="btn-win95 text-xs py-0.5 px-1.5 font-mono font-bold bg-white text-black outline-none cursor-pointer border border-[#808080]"
-                                title="Switch between website pages"
                             >
                                 {htmlPages.map((page) => (
                                     <option key={page.path} value={page.path}>
                                         {page.label}
                                     </option>
                                 ))}
-                            </select>
-                        </div>
-                    )}
-
-                    {/* Browser Address Bar */}
-                    <div className="flex-1 min-w-[200px] flex items-center gap-1">
-                        <div className="bevel-inset flex-1 flex items-center gap-1.5 px-2 py-0.5 bg-white font-mono text-xs text-black">
-                            <span className="text-[#808080] font-bold">URL:</span>
-                            <span className="truncate">
-                                {currentPreviewUrl || latestFragment?.sandboxUrl || "http://localhost:craftly/index.html"}
-                            </span>
-                        </div>
+                            </Select>
+                        )}
 
                         {latestFragment?.sandboxUrl && (
-                            <>
-                                <button
-                                    type="button"
-                                    onClick={() => setIframeKey((prev) => prev + 1)}
-                                    title="Reload preview"
-                                    className="btn-win95 text-xs py-1 px-1.5"
-                                >
-                                    <RotateCcw size={12} />
-                                </button>
-
+                            <div className="flex min-w-[200px] flex-1 items-center gap-2">
+                                <span className="h-9 min-w-0 flex-1 truncate rounded-md border border-input px-3 font-mono text-xs leading-9 text-muted-foreground">
+                                    {currentPreviewUrl}
+                                </span>
+                                <IconButton aria-label="Reload preview" title="Reload preview" onClick={() => setIframeKey((prev) => prev + 1)}>
+                                    <RotateCcw aria-hidden="true" />
+                                </IconButton>
                                 <a
                                     id="open-sandbox-external"
-                                    href={currentPreviewUrl || latestFragment.sandboxUrl}
+                                    href={currentPreviewUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    title="Open website in new browser tab"
-                                    className="btn-win95 text-xs py-1 px-1.5"
+                                    aria-label="Open website in a new tab"
+                                    title="Open website in a new tab"
+                                    className={iconButtonVariants()}
                                 >
-                                    <ExternalLink size={12} />
+                                    <ExternalLink aria-hidden="true" />
                                 </a>
-                            </>
+                            </div>
                         )}
                     </div>
-                </div>
 
-                {/* Main Content Pane */}
-                <div className="flex-1 bg-white overflow-hidden bevel-inset m-1">
                     {latestFragment ? (
-                        activeTab === "preview" ? (
-                            <iframe
-                                key={`${iframeKey}-${selectedPagePath}`}
-                                id="sandbox-preview"
-                                src={currentPreviewUrl || latestFragment.sandboxUrl}
-                                className="w-full h-full border-none bg-white"
-                                title={latestFragment.title}
-                                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
-                            />
-                        ) : (
-                            <CodeEditorView files={latestFragment.files || {}} />
-                        )
+                        <>
+                            <TabsContent value="preview" className="min-h-0 flex-1">
+                                <iframe
+                                    key={`${iframeKey}-${selectedPagePath}`}
+                                    id="sandbox-preview"
+                                    src={currentPreviewUrl || latestFragment.sandboxUrl}
+                                    className="h-full w-full border-none bg-white"
+                                    title={latestFragment.title}
+                                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+                                />
+                            </TabsContent>
+                            <TabsContent value="code" className="min-h-0 flex-1">
+                                <CodeEditorView files={latestFragment.files || {}} />
+                            </TabsContent>
+                        </>
                     ) : (
-                        /* Empty / Waiting Sandbox State */
-                        <div className="h-full flex flex-col items-center justify-center p-6 bg-[#c0c0c0] text-black">
-                            {isProcessing ? (
-                                <div className="win-window max-w-sm w-full p-6 text-center">
-                                    <div className="text-3xl mb-2 animate-bounce">⏳</div>
-                                    <h3 className="font-bold text-sm uppercase mb-1">
-                                        Craftly is generating pure HTML/CSS/JS...
-                                    </h3>
-                                    <p className="font-mono text-xs text-[#808080] mb-3">
-                                        Craftly 95: Writing clean, handcrafted HTML, CSS, and JS files into an isolated sandbox.
-                                    </p>
-                                    <div className="bevel-inset p-1 bg-white">
-                                        <div className="h-4 bg-[#000080] animate-pulse" />
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="win-window max-w-sm w-full p-6 text-center">
-                                    <div className="text-3xl mb-2">🌐</div>
-                                    <h3 className="font-bold text-sm uppercase mb-1">
-                                        Live Sandbox Preview
-                                    </h3>
-                                    <p className="font-mono text-xs text-[#808080]">
-                                        Once the AI builds your website, the live interactive preview and source files will load right here.
-                                    </p>
-                                </div>
-                            )}
+                        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+                            {isProcessing && <Spinner label="Generating" />}
+                            <h2 className="font-montserrat font-semibold">
+                                {isProcessing ? "Building your website" : "No preview yet"}
+                            </h2>
+                            <p className="max-w-sm text-sm text-muted-foreground">
+                                The live preview and source files appear here once the website is built.
+                            </p>
                         </div>
                     )}
-                </div>
-            </div>
+                </Tabs>
+            </section>
         </div>
     );
 }

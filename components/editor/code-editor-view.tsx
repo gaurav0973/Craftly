@@ -3,79 +3,32 @@
 import React, { useState, useMemo } from "react";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
-import {
-    FileCode,
-    FileText,
-    FileJson,
-    FolderOpen,
-    Copy,
-    Check,
-    Download,
-    Search,
-    ChevronRight,
-    X,
-    File,
-    Code,
-} from "lucide-react";
+import { Check, ChevronRight, Copy, Download, X } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
+import { SearchInput } from "@/components/ui/search-input";
 
 interface CodeEditorViewProps {
     files: Record<string, string>;
 }
 
-// Map file extensions to language & icon color
+// Map file extensions to highlighter language and display label
 function getFileMeta(fileName: string) {
     const ext = fileName.split(".").pop()?.toLowerCase() || "";
     switch (ext) {
         case "html":
         case "htm":
-            return {
-                language: "html",
-                color: "#e34f26",
-                icon: Code,
-                label: "HTML",
-                tag: "[HTML]",
-            };
+            return { language: "html", label: "HTML" };
         case "css":
-            return {
-                language: "css",
-                color: "#0000ff",
-                icon: FileCode,
-                label: "CSS",
-                tag: "[CSS]",
-            };
+            return { language: "css", label: "CSS" };
         case "js":
         case "mjs":
-            return {
-                language: "javascript",
-                color: "#b8860b",
-                icon: FileCode,
-                label: "JavaScript",
-                tag: "[JS]",
-            };
+            return { language: "javascript", label: "JavaScript" };
         case "json":
-            return {
-                language: "json",
-                color: "#008000",
-                icon: FileJson,
-                label: "JSON",
-                tag: "[JSON]",
-            };
+            return { language: "json", label: "JSON" };
         case "md":
-            return {
-                language: "markdown",
-                color: "#800080",
-                icon: FileText,
-                label: "Markdown",
-                tag: "[MD]",
-            };
+            return { language: "markdown", label: "Markdown" };
         default:
-            return {
-                language: "text",
-                color: "#000000",
-                icon: File,
-                label: ext.toUpperCase() || "File",
-                tag: `[${ext.toUpperCase() || "FILE"}]`,
-            };
+            return { language: "text", label: ext.toUpperCase() || "File" };
     }
 }
 
@@ -157,182 +110,125 @@ export function CodeEditorView({ files }: CodeEditorViewProps) {
 
     if (filePaths.length === 0) {
         return (
-            <div className="h-full flex flex-col items-center justify-center p-6 bg-[#c0c0c0] text-black">
-                <div className="win-window max-w-sm w-full p-4 text-center">
-                    <div className="text-2xl mb-2">📄</div>
-                    <h3 className="font-bold text-sm uppercase mb-1">No source files generated</h3>
-                    <p className="font-mono text-xs text-[#808080]">
-                        Ask the AI to build your website to generate index.html, style.css, and script.js files.
-                    </p>
-                </div>
+            <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
+                <h3 className="font-montserrat font-semibold">No source files yet</h3>
+                <p className="max-w-sm text-sm text-muted-foreground">
+                    Ask for a website to generate its HTML, CSS and JavaScript files.
+                </p>
             </div>
         );
     }
 
     return (
-        <div className="h-full flex flex-col md:flex-row bg-[#c0c0c0] text-black overflow-hidden font-sans border-2 border-t-0 border-[#808080]">
-            {/* ── Left: Retro File Explorer ─────────────────────── */}
-            <div className="w-full md:w-56 flex-shrink-0 bg-[#c0c0c0] border-b md:border-b-0 md:border-r-2 border-[#808080] flex flex-col">
-                {/* Explorer Header */}
-                <div className="win-titlebar bg-gradient-to-r from-[#000080] to-[#1084d0] py-1 px-2">
-                    <div className="flex items-center gap-1.5 text-xs">
-                        <FolderOpen size={13} color="#ffff00" />
-                        <span className="font-bold uppercase tracking-wider text-white text-[11px]">
-                            Files ({filePaths.length})
-                        </span>
-                    </div>
+        <div className="flex h-full flex-col overflow-hidden md:flex-row">
+            {/* File list */}
+            <div className="flex max-h-48 shrink-0 flex-col border-b border-border md:max-h-none md:w-52 md:border-r md:border-b-0">
+                <div className="p-2">
+                    <SearchInput
+                        aria-label="Filter files"
+                        placeholder="Filter files"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        wrapperClassName="sm:w-full"
+                    />
                 </div>
 
-                {/* Filter Search Input */}
-                <div className="p-2 border-b border-[#808080]">
-                    <div className="bevel-inset flex items-center gap-1 px-1.5 py-0.5 bg-white">
-                        <Search size={11} color="#808080" />
-                        <input
-                            type="text"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Filter (*.html, *.css)..."
-                            className="w-full border-none outline-none font-mono text-[11px] text-black bg-transparent"
-                        />
-                        {searchQuery && (
-                            <button
-                                onClick={() => setSearchQuery("")}
-                                className="text-[#808080] hover:text-black"
-                            >
-                                <X size={11} />
-                            </button>
-                        )}
-                    </div>
-                </div>
-
-                {/* File List */}
-                <div className="flex-1 overflow-y-auto p-1.5 flex flex-col gap-1 bg-white bevel-inset m-1">
+                <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
                     {filteredFiles.map((path) => {
                         const isSelected = path === selectedPath;
-                        const meta = getFileMeta(path);
-                        const fileName = path.split("/").pop() || path;
-
                         return (
-                            <button
-                                key={path}
-                                onClick={() => handleSelectFile(path)}
-                                className={`flex items-center gap-1.5 px-2 py-1 text-left text-xs font-mono w-full cursor-pointer transition-none border ${
-                                    isSelected
-                                        ? "bg-[#000080] text-white border-black"
-                                        : "bg-transparent text-black border-transparent hover:bg-[#e8e8e8]"
-                                }`}
-                            >
-                                <span className={`font-black text-[10px] ${isSelected ? "text-[#ffff00]" : "text-[#000080]"}`}>
-                                    {meta.tag}
-                                </span>
-                                <span className="truncate flex-1 font-bold">
-                                    {fileName}
-                                </span>
-                            </button>
+                            <li key={path}>
+                                <button
+                                    type="button"
+                                    onClick={() => handleSelectFile(path)}
+                                    aria-current={isSelected || undefined}
+                                    title={path}
+                                    className={`w-full cursor-pointer truncate rounded-md px-2 py-1.5 text-left font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${
+                                        isSelected ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                                    }`}
+                                >
+                                    {path}
+                                </button>
+                            </li>
                         );
                     })}
-
                     {filteredFiles.length === 0 && (
-                        <p className="text-[11px] font-mono text-[#808080] text-center p-3">
+                        <li className="p-3 text-center text-xs text-muted-foreground">
                             No files match &quot;{searchQuery}&quot;
-                        </p>
+                        </li>
                     )}
-                </div>
+                </ul>
             </div>
 
-            {/* ── Right: Retro Code Editor Area ─────────────────── */}
-            <div className="flex-1 flex flex-col overflow-hidden bg-[#c0c0c0]">
-                {/* 90s Tab Bar */}
-                <div className="flex items-center justify-between bg-[#c0c0c0] border-b-2 border-[#808080] px-1 pt-1 overflow-x-auto min-h-[32px]">
-                    <div className="flex items-center gap-1 overflow-x-auto">
+            {/* Editor */}
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <div className="flex items-center gap-2 border-b border-border px-2">
+                    <div className="flex min-w-0 flex-1 overflow-x-auto">
                         {openTabs.map((path) => {
                             const isSelected = path === selectedPath;
-                            const meta = getFileMeta(path);
-                            const fileName = path.split("/").pop() || path;
-
                             return (
                                 <div
                                     key={path}
-                                    onClick={() => setSelectedPath(path)}
-                                    className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono cursor-pointer user-select-none whitespace-nowrap border-2 ${
-                                        isSelected
-                                            ? "bg-[#ffffff] text-black border-b-0 border-[#808080] -mb-[2px] font-bold z-10"
-                                            : "bg-[#c0c0c0] text-[#404040] border-[#ffffff_#808080_#808080_#ffffff]"
+                                    className={`flex shrink-0 items-center border-b font-mono text-xs ${
+                                        isSelected ? "border-foreground text-foreground" : "border-transparent text-muted-foreground"
                                     }`}
                                 >
-                                    <span className="font-bold text-[10px] text-[#000080]">
-                                        {meta.tag}
-                                    </span>
-                                    <span>{fileName}</span>
                                     <button
-                                        onClick={(e) => handleCloseTab(e, path)}
-                                        className="hover:bg-[#ff0000] hover:text-white p-0.5 ml-1 text-xs leading-none"
-                                        title="Close tab"
+                                        type="button"
+                                        onClick={() => setSelectedPath(path)}
+                                        title={path}
+                                        className="cursor-pointer py-3 pl-3 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
                                     >
-                                        ×
+                                        {path}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={(e) => handleCloseTab(e, path)}
+                                        aria-label={`Close ${path}`}
+                                        className="mx-1 cursor-pointer rounded p-1 outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+                                    >
+                                        <X className="size-3" aria-hidden="true" />
                                     </button>
                                 </div>
                             );
                         })}
                     </div>
 
-                    {/* Actions on Active File */}
-                    <div className="flex items-center gap-1.5 pb-1 px-1 flex-shrink-0">
-                        <button
-                            type="button"
-                            onClick={handleCopy}
-                            title="Copy file code to clipboard"
-                            className="btn-win95 text-[11px] py-0.5 px-2 flex items-center gap-1"
-                        >
-                            {copied ? <Check size={11} color="#00aa00" /> : <Copy size={11} />}
-                            <span>{copied ? "COPIED" : "COPY"}</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={handleDownload}
-                            title="Download file"
-                            className="btn-win95 text-[11px] py-0.5 px-2 flex items-center gap-1"
-                        >
-                            <Download size={11} />
-                            <span>DOWNLOAD</span>
-                        </button>
-                    </div>
+                    <IconButton variant="ghost" aria-label={copied ? "Copied" : "Copy file"} title="Copy file" onClick={handleCopy}>
+                        {copied ? <Check className="text-green-600 dark:text-green-400" aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                    </IconButton>
+                    <IconButton variant="ghost" aria-label="Download file" title="Download file" onClick={handleDownload}>
+                        <Download aria-hidden="true" />
+                    </IconButton>
                 </div>
 
-                {/* Path Breadcrumb Bar */}
-                <div className="px-2 py-0.5 bg-[#e8e8e8] border-b border-[#808080] flex items-center gap-1 text-[11px] font-mono text-black">
-                    <span className="text-[#808080]">C:\craftly_project\</span>
+                <div className="flex flex-wrap items-center gap-1 px-3 py-1.5 font-mono text-xs text-muted-foreground">
                     {selectedPath.split("/").map((segment, i, arr) => (
                         <React.Fragment key={i}>
-                            <ChevronRight size={10} color="#808080" />
-                            <span className={i === arr.length - 1 ? "font-bold text-[#000080]" : "text-black"}>
-                                {segment}
-                            </span>
+                            {i > 0 && <ChevronRight className="size-3" aria-hidden="true" />}
+                            <span className={i === arr.length - 1 ? "text-foreground" : undefined}>{segment}</span>
                         </React.Fragment>
                     ))}
                 </div>
 
-                {/* Code Content */}
-                <div className="flex-1 overflow-auto bg-[#1e1e1e] bevel-inset m-1">
+                <div className="min-h-0 flex-1 overflow-auto bg-neutral-950">
                     <SyntaxHighlighter
                         language={activeMeta.language}
                         style={vscDarkPlus}
                         customStyle={{
                             margin: 0,
                             padding: "0.75rem",
-                            background: "#1e1e1e",
-                            fontFamily: "Courier New, monospace",
-                            fontSize: "0.82rem",
-                            lineHeight: 1.5,
+                            background: "transparent",
+                            fontSize: "0.8rem",
+                            lineHeight: 1.6,
                             minHeight: "100%",
                         }}
+                        codeTagProps={{ style: { fontFamily: "var(--font-mono)" } }}
                         showLineNumbers={true}
                         lineNumberStyle={{
                             minWidth: "2.5em",
                             paddingRight: "0.8em",
-                            color: "#52525b",
-                            fontSize: "0.78rem",
+                            color: "#737373",
                             userSelect: "none",
                         }}
                     >
@@ -340,23 +236,9 @@ export function CodeEditorView({ files }: CodeEditorViewProps) {
                     </SyntaxHighlighter>
                 </div>
 
-                {/* Windows 95 Status Bar */}
-                <div className="px-2 py-0.5 bg-[#c0c0c0] border-t border-[#808080] flex items-center justify-between text-[11px] font-mono text-black">
-                    <div className="flex items-center gap-3">
-                        <span className="bevel-inset px-1.5 py-0.2 bg-[#c0c0c0]">
-                            Lines: <strong>{lineCount}</strong>
-                        </span>
-                        <span className="bevel-inset px-1.5 py-0.2 bg-[#c0c0c0]">
-                            Chars: <strong>{charCount}</strong>
-                        </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                        <span className="bevel-inset px-1.5 py-0.2 bg-[#c0c0c0]">UTF-8</span>
-                        <span className="bevel-inset px-1.5 py-0.2 bg-[#c0c0c0] text-[#000080] font-bold">
-                            {activeMeta.label}
-                        </span>
-                    </div>
+                <div className="flex justify-between gap-3 border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
+                    <span>{lineCount} lines, {charCount} characters</span>
+                    <span>{activeMeta.label}</span>
                 </div>
             </div>
         </div>

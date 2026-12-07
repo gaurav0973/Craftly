@@ -1,16 +1,17 @@
+import { AppProviders } from "@/components/providers/app-providers";
 import { QueryProvider } from "@/components/providers/query-provider";
+import { ThemeScript } from "@/components/theme-provider";
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import { Analytics } from '@vercel/analytics/next';
 import "./globals.css";
 
 export const metadata: Metadata = {
-    title: "Craftly 95: Make AI Mediocre Again — Pure HTML, CSS & JavaScript AI Website Generator",
+    title: "Craftly: AI website builder for pure HTML, CSS and JavaScript",
     description:
-        "Craftly is an AI website builder that generates pure HTML/CSS/JavaScript. Craftly 95: Make AI Mediocre Again.",
+        "Craftly is an AI website builder that generates pure HTML, CSS and JavaScript, with a live preview.",
     keywords: [
         "Craftly",
-        "Craftly 95",
         "Make AI Mediocre Again",
         "HTML CSS JS generator",
         "AI website builder",
@@ -19,10 +20,26 @@ export const metadata: Metadata = {
         "retro web",
     ],
     openGraph: {
-        title: "Craftly 95: Make AI Mediocre Again",
+        title: "Craftly: AI website builder",
         description:
-            "Craftly is an AI website builder that generates pure HTML/CSS/JavaScript with instant live preview.",
+            "Craftly is an AI website builder that generates pure HTML, CSS and JavaScript, with a live preview.",
         type: "website",
+    },
+};
+
+// Clerk's widgets read the same tokens as the rest of the app, so they follow the theme.
+const clerkAppearance = {
+    variables: {
+        colorPrimary: "var(--primary)",
+        colorPrimaryForeground: "var(--primary-foreground)",
+        colorBackground: "var(--card)",
+        colorForeground: "var(--card-foreground)",
+        colorMutedForeground: "var(--muted-foreground)",
+        colorNeutral: "var(--foreground)",
+        colorInput: "var(--background)",
+        colorInputForeground: "var(--foreground)",
+        fontFamily: "var(--font-manrope)",
+        borderRadius: "var(--radius)",
     },
 };
 
@@ -32,11 +49,16 @@ export default function RootLayout({
     children: React.ReactNode;
 }) {
     return (
-        <html lang="en" className="h-full bg-90s-tile">
-            <body className="min-h-full flex flex-col bg-90s-tile text-black font-sans antialiased selection:bg-[#000080] selection:text-white">
+        <html lang="en" className="dark h-full" suppressHydrationWarning>
+            <head>
+                <ThemeScript />
+            </head>
+            <body className="flex min-h-full flex-col">
                 <Analytics />
-                <ClerkProvider>
-                    <QueryProvider>{children}</QueryProvider>
+                <ClerkProvider appearance={clerkAppearance}>
+                    <AppProviders>
+                        <QueryProvider>{children}</QueryProvider>
+                    </AppProviders>
                 </ClerkProvider>
             </body>
         </html>
