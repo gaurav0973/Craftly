@@ -1,6 +1,6 @@
-# Craftly: Make AI Mediocre Again
+# Craftly: AI website builder
 
-> **Craftly is an AI website builder that generates pure, lightweight HTML, CSS, and Vanilla JavaScript with authentic 1990s Windows 95 aesthetics.**
+> **Craftly is an AI website builder that generates pure, lightweight HTML, CSS, and Vanilla JavaScript with a dark, polished design based on ChaiUI.**
 
 🌐 **Live Demo:** <a href="https://craftly.mauryai.in/" target="_blank" rel="noopener noreferrer">https://craftly.mauryai.in/</a>
 
@@ -22,7 +22,7 @@
 <br />
 
 <a href="https://craftly.mauryai.in/" target="_blank" rel="noopener noreferrer">
-  <img src="public/hero.png" alt="Craftly 95 Preview" width="100%" />
+  <img src="public/hero.png" alt="The Craftly home page" width="100%" />
 </a>
 
 </div>
@@ -32,7 +32,8 @@
 ## Key Features
 
 - **Pure HTML/CSS/JS**: Zero build steps, zero `node_modules` overhead, instant loading.
-- **Craftly 95 Retro UI**: Authentic Windows 95 / early web aesthetics with beveled windows, status bars, and classic toolbars.
+- **ChaiUI design**: Both Craftly and the websites it generates use a near-black background, white headlines, a cream highlight and warm hairline cards. Ask for another style in your prompt and it follows you.
+- **Keyboard friendly**: Skip links, visible focus states and full keyboard operation.
 - **AI-Powered Code Generation**: Natural language prompt-to-code compiler that produces semantic HTML5, modern CSS3, and vanilla JavaScript.
 - **Live Sandbox Preview**: Instant real-time iframe sandbox testing and full code inspection view.
 - **Downloadable Source Files**: Directly inspect, copy, or export individual `.html`, `.css`, and `.js` source files.
@@ -46,7 +47,7 @@ End-to-end lifecycle from user prompt to live iframe preview.
 
 ![Application Flow](public/app-flow.png)
 
-1. **User Prompt**: User submits a website prompt in the Windows 95 chat UI.
+1. **User Prompt**: User submits a website prompt in the chat UI.
 2. **Next.js & Clerk**: Authenticates user and saves message to PostgreSQL via Prisma.
 3. **Inngest Trigger**: Dispatches asynchronous `code-agent/run` background job.
 4. **E2B Sandbox & Agent**: Spins up micro-VM, runs CodeAgent loop, and writes files.
@@ -66,7 +67,7 @@ Durable background job orchestration with step execution and automatic retries.
    - Inngest receives the event and enqueues the job.
    - Dispatches a background worker to execute `codeAgentFunction` with step-level durability and automatic retry handling.
 3. **`codeAgentFunction()` Execution**:
-   - **OpenAI**: Generates semantic HTML, CSS, and JavaScript based on user instructions and 90s aesthetic constraints.
+   - **OpenAI**: Generates semantic HTML, CSS, and JavaScript based on user instructions and the ChaiUI design rules.
    - **E2B Sandbox**:
      - Provisions an isolated cloud micro-VM.
      - Scaffolds virtual project files (`index.html`, `style.css`, `script.js`, sub-pages).
@@ -87,7 +88,7 @@ Detailed step-by-step execution lifecycle inside `codeAgentFunction()`.
 3. **Load Previous Messages (`get-previous-messages`)**: Fetches the last 3 user messages from the database to maintain conversational context without prompt bloat.
 4. **Create Agent State**: Initializes shared agent state containing `sandboxId`, `summary`, `files` map, and message history.
 5. **Initialize & Run AI Agent Network**:
-   - Configures OpenAI `gpt-4o-mini` with retro system prompt rules and tools:
+   - Configures OpenAI `gpt-4o-mini` with the system prompt design rules and tools:
      - `createOrUpdateFiles` / `createOrUpdateFile`: Write code directly into the sandbox.
      - `readFiles`: Inspect existing sandbox files for iterative edits.
      - `terminal`: Execute bash commands inside the container.

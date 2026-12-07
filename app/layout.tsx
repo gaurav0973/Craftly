@@ -1,5 +1,6 @@
 import { AppProviders } from "@/components/providers/app-providers";
 import { QueryProvider } from "@/components/providers/query-provider";
+import { SkipLink } from "@/components/skip-link";
 import { ThemeScript } from "@/components/theme-provider";
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
@@ -12,12 +13,11 @@ export const metadata: Metadata = {
         "Craftly is an AI website builder that generates pure HTML, CSS and JavaScript, with a live preview.",
     keywords: [
         "Craftly",
-        "Make AI Mediocre Again",
+        "website generator",
         "HTML CSS JS generator",
         "AI website builder",
         "pure HTML",
         "vanilla JavaScript",
-        "retro web",
     ],
     openGraph: {
         title: "Craftly: AI website builder",
@@ -54,6 +54,7 @@ export default function RootLayout({
                 <ThemeScript />
             </head>
             <body className="flex min-h-full flex-col">
+                <SkipLink />
                 <Analytics />
                 <ClerkProvider appearance={clerkAppearance}>
                     <AppProviders>

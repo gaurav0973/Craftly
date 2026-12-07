@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -29,6 +29,8 @@ export default function ProjectsPage() {
     const [projectToDelete, setProjectToDelete] = useState<{ id: string; name: string } | null>(null);
     const { data: projects, isLoading: projectsLoading } = useGetProjects();
     const createProject = useCreateProject();
+    const promptRef = useRef<HTMLTextAreaElement>(null);
+    const websitesTitleRef = useRef<HTMLHeadingElement>(null);
     const deleteProject = useDeleteProject();
 
     const projectList = Array.isArray(projects) ? projects : [];
@@ -49,6 +51,8 @@ export default function ProjectsPage() {
         try {
             await deleteProject.mutateAsync(projectToDelete.id);
             setProjectToDelete(null);
+            // The row that opened the dialog is gone, so give focus a new home.
+            setTimeout(() => websitesTitleRef.current?.focus(), 0);
         } catch (error) {
             console.error("Failed to delete project:", error);
         }
@@ -59,6 +63,12 @@ export default function ProjectsPage() {
             e.preventDefault();
             handleSubmit(e as unknown as React.FormEvent);
         }
+    };
+
+    // Fill the prompt and move there, ready to edit or send.
+    const choosePreset = (text: string) => {
+        setPrompt(text);
+        promptRef.current?.focus();
     };
 
     const closeDeleteDialog = () => {
@@ -90,14 +100,15 @@ export default function ProjectsPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="mx-auto mt-8 w-full max-w-3xl">
-                <div className="card-chai p-3 focus-within:border-card-edge-hover">
+                <div className="card-chai p-3 focus-within:border-card-edge-hover has-[textarea:focus-visible]:ring-[3px] has-[textarea:focus-visible]:ring-ring/50">
                     <textarea
                         id="project-prompt"
+                        ref={promptRef}
                         aria-label="Describe your website"
                         value={prompt}
                         onChange={(e) => setPrompt(e.target.value)}
                         onKeyDown={handleKeyDown}
-                        placeholder="For example: a personal site with a hit counter, a marquee and a guestbook"
+                        placeholder="For example: a portfolio with a project gallery and a contact form"
                         rows={4}
                         className="max-h-72 w-full resize-none bg-transparent p-1 text-base leading-relaxed outline-none placeholder:text-muted-foreground"
                     />
@@ -122,7 +133,7 @@ export default function ProjectsPage() {
 
                 <div role="group" aria-label="Example prompts" className="mt-4 flex flex-wrap justify-center gap-2">
                     {PRESET_IDEAS.map((preset) => (
-                        <Button key={preset.label} type="button" variant="muted" size="sm" onClick={() => setPrompt(preset.prompt)}>
+                        <Button key={preset.label} type="button" variant="muted" size="sm" onClick={() => choosePreset(preset.prompt)}>
                             {preset.label}
                         </Button>
                     ))}
@@ -131,7 +142,7 @@ export default function ProjectsPage() {
 
             <section aria-labelledby="websites-title" className="mt-16">
                 <div className="mb-4 flex items-baseline justify-between gap-4">
-                    <h2 id="websites-title" className="text-2xl font-medium sm:text-[30px]">My websites</h2>
+                    <h2 ref={websitesTitleRef} id="websites-title" tabIndex={-1} className="rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 text-2xl font-medium sm:text-[30px]">My websites</h2>
                     {!projectsLoading && (
                         <p className="text-sm text-muted-foreground">
                             {projectList.length} project{projectList.length === 1 ? "" : "s"}
@@ -151,7 +162,7 @@ export default function ProjectsPage() {
                         <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
                             Describe an idea above to build your first one.
                         </p>
-                        <Button type="button" className="mt-4" size="sm" onClick={() => setPrompt(PRESET_IDEAS[0].prompt)}>
+                        <Button type="button" className="mt-4" size="sm" onClick={() => choosePreset(PRESET_IDEAS[0].prompt)}>
                             Try the 2D arcade game
                         </Button>
                     </div>

@@ -54,8 +54,22 @@ export function Navbar({
     return () => window.removeEventListener('scroll', on)
   }, [])
 
+  // Escape closes the phone menu and puts focus back on its button.
+  const headerRef = React.useRef<HTMLElement>(null)
+  React.useEffect(() => {
+    if (!mobileOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setMobileOpen(false)
+      headerRef.current?.querySelector<HTMLButtonElement>('nav button[aria-expanded="true"]')?.focus()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [mobileOpen])
+
   return (
     <header
+      ref={headerRef}
       data-scrolled={scrolled || mobileOpen}
       className={cn(
         'sticky inset-x-0 top-0 z-50 bg-transparent transition-[backdrop-filter,background-color] duration-300 ease-in-out',

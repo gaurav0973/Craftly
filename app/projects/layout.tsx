@@ -32,7 +32,7 @@ export default async function ProjectsLayout({
                 ]}
                 actions={<UserButton />}
             />
-            <main className="flex flex-1 flex-col">{children}</main>
+            <main id="main" tabIndex={-1} className="outline-none flex flex-1 flex-col">{children}</main>
         </div>
     );
 }

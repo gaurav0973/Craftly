@@ -10,7 +10,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
                 <Brand />
                 <ThemeSwitcher />
             </header>
-            <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 pb-16">
+            <main id="main" tabIndex={-1} className="outline-none flex flex-1 flex-col items-center justify-center gap-4 px-4 pb-16">
                 <h1 className="sr-only">Sign in to Craftly</h1>
                 {children}
             </main>

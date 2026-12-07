@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import { Check, ChevronRight, Copy, Download, X } from "lucide-react";
@@ -42,6 +42,7 @@ export function CodeEditorView({ files }: CodeEditorViewProps) {
     );
     const [searchQuery, setSearchQuery] = useState("");
     const [copied, setCopied] = useState(false);
+    const rootRef = useRef<HTMLDivElement>(null);
 
     // Keep selectedPath valid if files change
     React.useEffect(() => {
@@ -79,6 +80,10 @@ export function CodeEditorView({ files }: CodeEditorViewProps) {
                 setSelectedPath(filePaths[0]);
             }
         }
+        // The focused close button is gone: move to the file now showing.
+        requestAnimationFrame(() => {
+            rootRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+        });
     };
 
     const handleCopy = async () => {
@@ -120,7 +125,7 @@ export function CodeEditorView({ files }: CodeEditorViewProps) {
     }
 
     return (
-        <div className="flex h-full flex-col overflow-hidden md:flex-row">
+        <div ref={rootRef} className="flex h-full flex-col overflow-hidden md:flex-row">
             {/* File list */}
             <div className="flex max-h-48 shrink-0 flex-col border-b border-border md:max-h-none md:w-52 md:border-r md:border-b-0">
                 <div className="p-2">
@@ -176,6 +181,7 @@ export function CodeEditorView({ files }: CodeEditorViewProps) {
                                     <button
                                         type="button"
                                         onClick={() => setSelectedPath(path)}
+                                        aria-current={isSelected || undefined}
                                         title={path}
                                         className="cursor-pointer py-3 pl-3 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
                                     >
@@ -211,7 +217,12 @@ export function CodeEditorView({ files }: CodeEditorViewProps) {
                     ))}
                 </div>
 
-                <div className="min-h-0 flex-1 overflow-auto bg-neutral-950">
+                <div
+                    role="region"
+                    aria-label={`Source of ${selectedPath}`}
+                    tabIndex={0}
+                    className="min-h-0 flex-1 overflow-auto bg-neutral-950 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                >
                     <SyntaxHighlighter
                         language={activeMeta.language}
                         style={vscDarkPlus}

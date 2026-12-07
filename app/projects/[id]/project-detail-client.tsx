@@ -67,6 +67,8 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
         if (!newMessage.trim() || createMessage.isPending) return;
         const content = newMessage.trim();
         setNewMessage("");
+        // The Send button is about to be disabled, which would drop keyboard focus.
+        textareaRef.current?.focus();
         await createMessage.mutateAsync(content);
     };
 
@@ -189,7 +191,13 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
                     </IconButton>
                 </div>
 
-                <div ref={messagesRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
+                <div
+                    ref={messagesRef}
+                    role="log"
+                    aria-label="Messages"
+                    tabIndex={0}
+                    className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                >
                     {messagesLoading && allMessages.length === 0 && (
                         <div className="flex justify-center p-4">
                             <Spinner label="Loading conversation" />

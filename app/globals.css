@@ -229,3 +229,8 @@
         scroll-behavior: smooth;
     }
 }
+
+/* Keeps focused and linked-to content clear of the sticky header. */
+html {
+  scroll-padding-top: 5rem;
+}

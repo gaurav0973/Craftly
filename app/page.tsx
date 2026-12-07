@@ -50,13 +50,13 @@ const IDEAS = [
     { title: "2D canvas game", text: "Space Invaders, Snake or Pong with a canvas and a plain JavaScript game loop.", chip: "Canvas" },
     { title: "Todo app", text: "A task manager with local storage, drag to reorder and sound effects.", chip: "Storage" },
     { title: "Online store", text: "A product grid with filters, search, a cart and checkout.", chip: "Flexbox" },
-    { title: "GeoCities portfolio", text: "A personal site with beveled cards, a marquee and a guestbook.", chip: "Retro CSS" },
+    { title: "Portfolio site", text: "A personal site with a project gallery, an about page and a contact form.", chip: "Multi-page" },
 ];
 
 const SAMPLE_CODE = `<!DOCTYPE html>
 <html lang="en">
   <head>
-    <title>Arcade 1999</title>
+    <title>Arcade</title>
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
@@ -67,8 +67,7 @@ const SAMPLE_CODE = `<!DOCTYPE html>
 
 export default async function HomePage() {
     const { userId } = await auth();
-    const studioHref = userId ? "/projects" : "/sign-in";
-
+    
     return (
         <div className="flex min-h-dvh flex-col">
             <Backdrop />
@@ -88,18 +87,19 @@ export default async function HomePage() {
                 }
             />
 
-            <main className="mx-auto w-full max-w-6xl flex-1 p-6 sm:p-12">
+            <main id="main" tabIndex={-1} className="outline-none mx-auto w-full max-w-6xl flex-1 p-6 sm:p-12">
                 <Hero
-                    badge="Make AI mediocre again"
+                    badge="AI website builder"
                     title="A website from one prompt"
-                    primary={{ label: "Start building", href: studioHref }}
+                    primary={{ label: "Start building", href: "/projects" }}
                     secondary={{ label: "Why plain HTML", href: "#comparison" }}
                     media={
                         // The padding keeps the code clear of the hero's faded edges.
                         <div className="px-6 py-10 sm:px-10">
                             <pre
+                                tabIndex={0}
                                 aria-label="Example of a generated index.html"
-                                className="overflow-x-auto font-mono text-xs leading-relaxed text-muted-foreground"
+                                className="overflow-x-auto rounded-md font-mono text-xs leading-relaxed text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                             >
                                 <code>{SAMPLE_CODE}</code>
                             </pre>
@@ -107,10 +107,10 @@ export default async function HomePage() {
                     }
                 >
                     Describe what you want. Craftly writes <Highlight>plain HTML</Highlight>, CSS and JavaScript with
-                    a 90s look, and shows it in a live preview.
+                    a dark, polished design, and shows it in a live preview.
                 </Hero>
 
-                <section id="features" aria-labelledby="features-title" className="scroll-mt-24 pt-16 sm:pt-20">
+                <section id="features" aria-labelledby="features-title" className="pt-16 sm:pt-20">
                     <SectionHead id="features-title" title="What you get">
                         Every project is <Highlight>three kinds of file</Highlight> you can read and keep.
                     </SectionHead>
@@ -129,7 +129,7 @@ export default async function HomePage() {
                     </div>
                 </section>
 
-                <section id="comparison" aria-labelledby="comparison-title" className="scroll-mt-24 pt-16 sm:pt-20">
+                <section id="comparison" aria-labelledby="comparison-title" className="pt-16 sm:pt-20">
                     <SectionHead id="comparison-title" title="Why plain HTML">
                         For small sites, the basics mean <Highlight>less to maintain</Highlight>.
                     </SectionHead>
@@ -153,7 +153,7 @@ export default async function HomePage() {
                     </Table>
                 </section>
 
-                <section id="ideas" aria-labelledby="ideas-title" className="scroll-mt-24 pt-16 sm:pt-20">
+                <section id="ideas" aria-labelledby="ideas-title" className="pt-16 sm:pt-20">
                     <SectionHead id="ideas-title" title="Ideas to start with">
                         Pick one of these, or describe <Highlight>your own idea</Highlight>.
                     </SectionHead>
@@ -166,7 +166,7 @@ export default async function HomePage() {
                                     <CardFooter>
                                         <Chip>{idea.chip}</Chip>
                                         <Link
-                                            href={studioHref}
+                                            href="/projects"
                                             aria-label={`Open studio to build a ${idea.title.toLowerCase()}`}
                                             className={buttonVariants({ size: "sm" })}
                                         >
@@ -182,14 +182,14 @@ export default async function HomePage() {
 
             <Footer
                 logo={<Brand />}
-                tagline="Make AI mediocre again"
+                tagline="Plain HTML, built from a prompt"
                 owner="Craftly"
                 sections={[
                     { title: "Explore", links: SECTIONS },
                     {
                         title: "Product",
                         links: [
-                            { label: "Studio", href: studioHref },
+                            { label: "Studio", href: "/projects" },
                             { label: "Home", href: "/" },
                         ],
                     },
